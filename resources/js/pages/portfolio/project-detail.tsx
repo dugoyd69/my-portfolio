@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Check, ExternalLink, Github, MonitorOff, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { createElement, useEffect, useMemo, useState } from 'react';
 import { Footer } from '@/components/portfolio/footer';
 import { Navbar } from '@/components/portfolio/navbar';
 import { TechBadge } from '@/components/portfolio/tech-badge';
@@ -16,32 +16,44 @@ interface ProjectDetailProps {
 }
 
 export default function ProjectDetail({ project, otherProjects }: ProjectDetailProps) {
-    const Icon = getLucideIcon(project.icon_name);
+    return <ProjectDetailContent key={project.id} project={project} otherProjects={otherProjects} />;
+}
+
+function ProjectDetailContent({ project, otherProjects }: ProjectDetailProps) {
     const [lightboxOpen, setLightboxOpen] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [activeImage, setActiveImage] = useState(project.image_url);
 
     const uniqueImages = useMemo(() => {
         const all = [project.image_url, ...(project.images?.map((img) => img.image_url) ?? [])];
+
         return Array.from(new Set(all));
     }, [project]);
 
     useEffect(() => {
-        setActiveImage(project.image_url);
         window.scrollTo(0, 0);
-    }, [project]);
+    }, [project.id]);
 
     useEffect(() => {
-        if (!lightboxOpen) return;
+        if (!lightboxOpen) {
+return;
+}
+
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setLightboxOpen(false);
+            if (event.key === 'Escape') {
+setLightboxOpen(false);
+}
         };
         window.addEventListener('keydown', handleKeyDown);
+
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [lightboxOpen]);
 
     const handleImageChange = (url: string) => {
-        if (url === activeImage) return;
+        if (url === activeImage) {
+return;
+}
+
         setIsAnimating(true);
         setTimeout(() => {
             setActiveImage(url);
@@ -84,7 +96,9 @@ export default function ProjectDetail({ project, otherProjects }: ProjectDetailP
                                 </span>
                             </div>
                             <div className="absolute top-4 left-4 rounded-xl border border-border bg-background/90 p-3 backdrop-blur-sm">
-                                <Icon className="h-6 w-6 text-primary" />
+                                {createElement(getLucideIcon(project.icon_name), {
+                                    className: 'h-6 w-6 text-primary',
+                                })}
                             </div>
                         </div>
 

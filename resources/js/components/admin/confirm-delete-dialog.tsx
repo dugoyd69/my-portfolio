@@ -29,7 +29,10 @@ export function ConfirmDeleteDialog({
     const [processing, setProcessing] = useState(false);
 
     const confirm = () => {
-        if (!action) return;
+        if (!action) {
+return;
+}
+
         router.delete(action, {
             preserveScroll: true,
             onStart: () => setProcessing(true),

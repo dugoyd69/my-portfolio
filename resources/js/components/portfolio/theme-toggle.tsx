@@ -1,6 +1,6 @@
 import { Moon, Sun } from 'lucide-react';
-import { useAppearance } from '@/hooks/use-appearance';
 import { Button } from '@/components/ui/button';
+import { useAppearance } from '@/hooks/use-appearance';
 
 export function ThemeToggle() {
     const { resolvedAppearance, updateAppearance } = useAppearance();

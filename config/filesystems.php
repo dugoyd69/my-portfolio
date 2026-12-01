@@ -47,6 +47,20 @@ return [
             'report' => false,
         ],
 
+        // Uploaded portfolio project images. Stored under storage/app/public so
+        // they persist across deploys (storage is typically a shared/linked
+        // directory on servers) and are served via the public/storage symlink
+        // created by `php artisan storage:link`. The committed seed images live
+        // separately in public/img/portfolio.
+        'portfolio' => [
+            'driver' => 'local',
+            'root' => storage_path('app/public/portfolio'),
+            'url' => '/storage/portfolio',
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

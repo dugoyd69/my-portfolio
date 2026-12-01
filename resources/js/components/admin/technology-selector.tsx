@@ -33,15 +33,21 @@ export function TechnologySelector({ options, value, onChange }: TechnologySelec
 
     const addNew = () => {
         const name = query.trim();
-        if (name === '') return;
+
+        if (name === '') {
+return;
+}
+
         if (!selectedLower.includes(name.toLowerCase())) {
             onChange([...value, name]);
         }
+
         setQuery('');
     };
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
+
         return options.filter((o) => o.name.toLowerCase().includes(q));
     }, [options, query]);
 
@@ -96,6 +102,7 @@ export function TechnologySelector({ options, value, onChange }: TechnologySelec
                 ) : (
                     filtered.map((tech) => {
                         const selected = selectedLower.includes(tech.name.toLowerCase());
+
                         return (
                             <button
                                 key={tech.id}

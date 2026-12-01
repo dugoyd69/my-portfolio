@@ -48,6 +48,7 @@ export default function SkillsAdmin({ skills, allTechnologies }: SkillsAdminProp
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                     {skills.map((skill) => {
                         const Icon = getLucideIcon(skill.icon_name);
+
                         return (
                             <div
                                 key={skill.id}

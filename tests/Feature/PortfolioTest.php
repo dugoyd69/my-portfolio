@@ -4,6 +4,8 @@ use App\Models\Project;
 use App\Models\Skill;
 use App\Models\Technology;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\actingAs;
 
@@ -84,41 +86,100 @@ test('an admin can view every management page', function () {
     $this->get(route('admin.technologies.index'))->assertOk();
 });
 
-test('an admin can create a project with technologies and gallery images', function () {
+test('an admin can create a project by uploading a main image and gallery images', function () {
+    Storage::fake('portfolio');
     actingAs(User::factory()->create());
 
     $this->post(route('admin.projects.store'), [
         'title' => 'New Project',
         'description' => 'Built with Laravel',
-        'image_url' => '/img/portfolio/new.png',
         'icon_name' => 'Code2',
-        'github_url' => null,
-        'live_url' => null,
         'technologies' => ['Laravel', 'React'],
-        'gallery_images' => ['/img/portfolio/g1.png', ''],
-    ])->assertRedirect();
+        'main_image' => UploadedFile::fake()->image('cover.jpg'),
+        'gallery_new' => [
+            UploadedFile::fake()->image('g1.jpg'),
+            UploadedFile::fake()->image('g2.png'),
+        ],
+    ])->assertSessionHasNoErrors()->assertRedirect();
 
     $project = Project::firstWhere('title', 'New Project');
     expect($project)->not->toBeNull();
+    expect($project->image_url)->toStartWith('/storage/portfolio/');
     expect($project->technologies)->toHaveCount(2);
-    expect($project->images)->toHaveCount(1); // empty gallery url filtered out
+    expect($project->images)->toHaveCount(2);
     expect(Technology::count())->toBe(2); // created on the fly
+    expect(Storage::disk('portfolio')->allFiles())->toHaveCount(3); // main + 2 gallery
+});
+
+test('creating a project requires a main image', function () {
+    actingAs(User::factory()->create());
+
+    $this->post(route('admin.projects.store'), [
+        'title' => 'No Image',
+        'description' => 'x',
+        'icon_name' => 'Code2',
+    ])->assertSessionHasErrors('main_image');
+
+    expect(Project::count())->toBe(0);
 });
 
 test('creating a project reuses existing technologies case-insensitively', function () {
+    Storage::fake('portfolio');
     actingAs(User::factory()->create());
     Technology::create(['name' => 'Laravel']);
 
     $this->post(route('admin.projects.store'), [
         'title' => 'Another',
         'description' => 'x',
-        'image_url' => '/img/x.png',
         'icon_name' => 'Code2',
         'technologies' => ['laravel'],
-        'gallery_images' => [],
-    ])->assertRedirect();
+        'main_image' => UploadedFile::fake()->image('cover.jpg'),
+    ])->assertSessionHasNoErrors()->assertRedirect();
 
     expect(Technology::count())->toBe(1);
+});
+
+test('updating a project can replace the main image and prune the gallery', function () {
+    Storage::fake('portfolio');
+    actingAs(User::factory()->create());
+
+    $project = makeProject(['image_url' => '/img/portfolio/old.png']);
+    $project->images()->create(['image_url' => '/img/portfolio/keep.png']);
+    $project->images()->create(['image_url' => '/img/portfolio/drop.png']);
+
+    $this->put(route('admin.projects.update', $project), [
+        'title' => 'Updated',
+        'description' => 'y',
+        'icon_name' => 'Code2',
+        'main_image' => UploadedFile::fake()->image('new.jpg'),
+        'gallery_keep' => ['/img/portfolio/keep.png'],
+        'gallery_new' => [UploadedFile::fake()->image('extra.jpg')],
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $project->refresh();
+    expect($project->title)->toBe('Updated');
+    expect($project->image_url)->toStartWith('/storage/portfolio/');
+    expect($project->image_url)->not->toBe('/img/portfolio/old.png');
+    expect($project->images)->toHaveCount(2); // keep + extra, drop removed
+
+    $urls = $project->images->pluck('image_url');
+    expect($urls)->toContain('/img/portfolio/keep.png');
+    expect($urls->contains('/img/portfolio/drop.png'))->toBeFalse();
+});
+
+test('updating a project keeps the existing image when no new file is uploaded', function () {
+    actingAs(User::factory()->create());
+    $project = makeProject(['image_url' => '/img/portfolio/keepme.png']);
+
+    $this->put(route('admin.projects.update', $project), [
+        'title' => 'Renamed',
+        'description' => 'y',
+        'icon_name' => 'Code2',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $project->refresh();
+    expect($project->title)->toBe('Renamed');
+    expect($project->image_url)->toBe('/img/portfolio/keepme.png');
 });
 
 test('an admin can delete a project', function () {

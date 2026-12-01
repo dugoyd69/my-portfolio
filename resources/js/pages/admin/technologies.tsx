@@ -18,7 +18,11 @@ export default function TechnologiesAdmin({ technologies }: { technologies: Tech
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
-        if (!q) return technologies;
+
+        if (!q) {
+return technologies;
+}
+
         return technologies.filter((t) => t.name.toLowerCase().includes(q));
     }, [technologies, query]);
 

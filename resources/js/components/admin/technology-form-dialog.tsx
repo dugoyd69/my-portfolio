@@ -33,7 +33,10 @@ export function TechnologyFormDialog({ open, onOpenChange, technology }: Technol
     const { data, setData, errors, processing } = form;
 
     useEffect(() => {
-        if (!open) return;
+        if (!open) {
+return;
+}
+
         if (technology) {
             form.setData({
                 name: technology.name,
@@ -43,6 +46,7 @@ export function TechnologyFormDialog({ open, onOpenChange, technology }: Technol
         } else {
             form.setData(emptyForm);
         }
+
         form.clearErrors();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [technology, open]);
@@ -50,6 +54,7 @@ export function TechnologyFormDialog({ open, onOpenChange, technology }: Technol
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
         const options = { preserveScroll: true, onSuccess: () => onOpenChange(false) };
+
         if (technology) {
             form.put(update(technology.id).url, options);
         } else {

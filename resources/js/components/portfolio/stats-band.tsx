@@ -1,4 +1,5 @@
-import { Award, Clock, Rocket, Zap, type LucideIcon } from 'lucide-react';
+import { Award, Clock, Rocket, Zap  } from 'lucide-react';
+import type {LucideIcon} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useInView } from '@/hooks/use-in-view';
 
@@ -16,23 +17,25 @@ const prefersReducedMotion = () =>
 function useCountUp(target: number, start: boolean, delay = 0, duration = 1400) {
     const [value, setValue] = useState(0);
     const rafRef = useRef<number>(0);
+    const reducedMotion = prefersReducedMotion();
 
     useEffect(() => {
-        if (!start) return;
-
-        if (prefersReducedMotion()) {
-            setValue(target);
+        if (!start || reducedMotion) {
             return;
         }
 
         let startTime: number | null = null;
         const timeout = window.setTimeout(() => {
             const tick = (now: number) => {
-                if (startTime === null) startTime = now;
+                if (startTime === null) {
+                    startTime = now;
+                }
+
                 const progress = Math.min((now - startTime) / duration, 1);
                 // easeOutExpo — fast start, gentle settle
                 const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
                 setValue(target * eased);
+
                 if (progress < 1) {
                     rafRef.current = requestAnimationFrame(tick);
                 } else {
@@ -46,7 +49,11 @@ function useCountUp(target: number, start: boolean, delay = 0, duration = 1400) 
             window.clearTimeout(timeout);
             cancelAnimationFrame(rafRef.current);
         };
-    }, [start, target, delay, duration]);
+    }, [start, target, delay, duration, reducedMotion]);
+
+    if (start && reducedMotion) {
+        return target;
+    }
 
     return value;
 }

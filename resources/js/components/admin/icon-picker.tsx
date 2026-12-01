@@ -12,6 +12,7 @@ export function IconPicker({ value, onChange }: IconPickerProps) {
             {ICON_CHOICES.map((name) => {
                 const Icon = getLucideIcon(name);
                 const selected = value === name;
+
                 return (
                     <button
                         key={name}

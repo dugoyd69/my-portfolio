@@ -10,12 +10,16 @@ export function useInView<T extends HTMLElement = HTMLDivElement>(options?: Inte
 
     useEffect(() => {
         const el = ref.current;
-        if (!el) return;
 
-        // If the browser can't observe (or reduced motion), reveal immediately.
-        if (typeof IntersectionObserver === 'undefined') {
-            setInView(true);
+        if (!el) {
             return;
+        }
+
+        // If the browser can't observe, reveal on the next frame (avoids sync setState-in-effect).
+        if (typeof IntersectionObserver === 'undefined') {
+            const frame = requestAnimationFrame(() => setInView(true));
+
+            return () => cancelAnimationFrame(frame);
         }
 
         const observer = new IntersectionObserver(
@@ -29,6 +33,7 @@ export function useInView<T extends HTMLElement = HTMLDivElement>(options?: Inte
         );
 
         observer.observe(el);
+
         return () => observer.disconnect();
     }, [options]);
 

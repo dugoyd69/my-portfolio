@@ -18,6 +18,7 @@ export function Projects({ projects }: { projects: Project[] }) {
                 <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
                     {projects.map((project) => {
                         const Icon = getLucideIcon(project.icon_name);
+
                         return (
                             <div
                                 key={project.id}

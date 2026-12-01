@@ -10,7 +10,7 @@ import {
     Globe,
     Layers,
     Lock,
-    type LucideIcon,
+    
     Network,
     Palette,
     Rocket,
@@ -19,8 +19,9 @@ import {
     Smartphone,
     Terminal,
     Workflow,
-    Zap,
+    Zap
 } from 'lucide-react';
+import type {LucideIcon} from 'lucide-react';
 
 /**
  * Static map of every icon the portfolio can reference by name. Keeping this

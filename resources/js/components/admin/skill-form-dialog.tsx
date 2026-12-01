@@ -49,7 +49,10 @@ export function SkillFormDialog({ open, onOpenChange, skill, allTechnologies }: 
     const { data, setData, errors, processing } = form;
 
     useEffect(() => {
-        if (!open) return;
+        if (!open) {
+return;
+}
+
         if (skill) {
             form.setData({
                 title: skill.title,
@@ -62,6 +65,7 @@ export function SkillFormDialog({ open, onOpenChange, skill, allTechnologies }: 
         } else {
             form.setData(emptyForm);
         }
+
         form.clearErrors();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [skill, open]);
@@ -69,6 +73,7 @@ export function SkillFormDialog({ open, onOpenChange, skill, allTechnologies }: 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
         const options = { preserveScroll: true, onSuccess: () => onOpenChange(false) };
+
         if (skill) {
             form.put(update(skill.id).url, options);
         } else {

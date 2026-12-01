@@ -7,12 +7,17 @@ use App\Models\Project;
 use App\Models\Technology;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ProjectController extends Controller
 {
+    private const DISK = 'portfolio';
+
+    private const URL_PREFIX = '/storage/portfolio/';
+
     public function index(): Response
     {
         return Inertia::render('admin/projects', [
@@ -25,26 +30,56 @@ class ProjectController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $this->validated($request);
-        $project = Project::create($data['project']);
-        $project->technologies()->sync($this->resolveTechnologyIds($data['technologies']));
-        $this->syncImages($project, $data['gallery_images']);
+        $validated = $this->validateProject($request, requireImage: true);
+
+        $attributes = $this->projectAttributes($validated);
+        $attributes['image_url'] = $this->storeImage($request->file('main_image'));
+
+        $project = Project::create($attributes);
+        $project->technologies()->sync($this->resolveTechnologyIds($validated['technologies'] ?? []));
+
+        foreach ($this->storeGalleryUploads($request) as $url) {
+            $project->images()->create(['image_url' => $url]);
+        }
 
         return back()->with('success', 'Project created.');
     }
 
     public function update(Request $request, Project $project): RedirectResponse
     {
-        $data = $this->validated($request);
-        $project->update($data['project']);
-        $project->technologies()->sync($this->resolveTechnologyIds($data['technologies']));
-        $this->syncImages($project, $data['gallery_images']);
+        $validated = $this->validateProject($request, requireImage: false);
+
+        $attributes = $this->projectAttributes($validated);
+
+        $oldImage = null;
+        if ($request->hasFile('main_image')) {
+            $oldImage = $project->image_url;
+            $attributes['image_url'] = $this->storeImage($request->file('main_image'));
+        }
+
+        $project->update($attributes);
+        $this->deleteImage($oldImage);
+
+        $project->technologies()->sync($this->resolveTechnologyIds($validated['technologies'] ?? []));
+
+        // Remove gallery images the user cleared, then append any new uploads.
+        $keep = $validated['gallery_keep'] ?? [];
+        $project->images()->whereNotIn('image_url', $keep)->get()->each(function ($image) {
+            $this->deleteImage($image->image_url);
+            $image->delete();
+        });
+
+        foreach ($this->storeGalleryUploads($request) as $url) {
+            $project->images()->create(['image_url' => $url]);
+        }
 
         return back()->with('success', 'Project updated.');
     }
 
     public function destroy(Project $project): RedirectResponse
     {
+        $this->deleteImage($project->image_url);
+        $project->images->each(fn ($image) => $this->deleteImage($image->image_url));
         $project->delete();
 
         return back()->with('success', 'Project deleted.');
@@ -58,14 +93,13 @@ class ProjectController extends Controller
     }
 
     /**
-     * @return array{project: array<string, mixed>, technologies: array<int, string>, gallery_images: array<int, string>}
+     * @return array<string, mixed>
      */
-    private function validated(Request $request): array
+    private function validateProject(Request $request, bool $requireImage): array
     {
-        $validated = $request->validate([
+        return $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string'],
-            'image_url' => ['required', 'string', 'max:2048'],
             'icon_name' => ['required', 'string', 'max:255'],
             'github_url' => ['nullable', 'string', 'max:2048'],
             'live_url' => ['nullable', 'string', 'max:2048'],
@@ -74,28 +108,73 @@ class ProjectController extends Controller
             'highlights' => ['nullable', 'string', 'max:5000'],
             'technologies' => ['array'],
             'technologies.*' => ['string', 'max:255'],
-            'gallery_images' => ['array'],
-            'gallery_images.*' => ['nullable', 'string', 'max:2048'],
+            'main_image' => [$requireImage ? 'required' : 'nullable', 'image', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'],
+            'gallery_keep' => ['array'],
+            'gallery_keep.*' => ['string', 'max:2048'],
+            'gallery_new' => ['array', 'max:12'],
+            'gallery_new.*' => ['image', 'mimes:jpeg,jpg,png,webp,gif', 'max:5120'],
+        ], [
+            'main_image.required' => 'Please choose a main image for the project.',
+            'main_image.image' => 'The main image must be an image file (JPG, PNG, WEBP, or GIF).',
+            'main_image.max' => 'The main image may not be larger than 5 MB.',
+            'gallery_new.*.image' => 'Each gallery file must be an image (JPG, PNG, WEBP, or GIF).',
+            'gallery_new.*.max' => 'Each gallery image may not be larger than 5 MB.',
         ]);
+    }
 
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function projectAttributes(array $validated): array
+    {
         return [
-            'project' => [
-                'title' => $validated['title'],
-                'description' => $validated['description'],
-                'image_url' => $validated['image_url'],
-                'icon_name' => $validated['icon_name'],
-                'github_url' => $validated['github_url'] ?? null,
-                'live_url' => $validated['live_url'] ?? null,
-                'featured' => $validated['featured'] ?? false,
-                'display_order' => $validated['display_order'] ?? 0,
-                'highlights' => $validated['highlights'] ?? null,
-            ],
-            'technologies' => $validated['technologies'] ?? [],
-            'gallery_images' => array_values(array_filter(
-                $validated['gallery_images'] ?? [],
-                fn ($url) => is_string($url) && trim($url) !== '',
-            )),
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'icon_name' => $validated['icon_name'],
+            'github_url' => $validated['github_url'] ?? null,
+            'live_url' => $validated['live_url'] ?? null,
+            'featured' => $validated['featured'] ?? false,
+            'display_order' => $validated['display_order'] ?? 0,
+            'highlights' => $validated['highlights'] ?? null,
         ];
+    }
+
+    private function storeImage(UploadedFile $file): string
+    {
+        $path = $file->store('', self::DISK);
+
+        return self::URL_PREFIX.$path;
+    }
+
+    /**
+     * Collect and store any newly uploaded gallery files.
+     *
+     * @return array<int, string>
+     */
+    private function storeGalleryUploads(Request $request): array
+    {
+        $urls = [];
+
+        foreach ($request->file('gallery_new', []) as $file) {
+            if ($file instanceof UploadedFile) {
+                $urls[] = $this->storeImage($file);
+            }
+        }
+
+        return $urls;
+    }
+
+    /**
+     * Delete a stored image file, but only one we manage (ignore remote URLs).
+     */
+    private function deleteImage(?string $url): void
+    {
+        if ($url === null || ! str_starts_with($url, self::URL_PREFIX)) {
+            return;
+        }
+
+        Storage::disk(self::DISK)->delete(substr($url, strlen(self::URL_PREFIX)));
     }
 
     /**
@@ -119,18 +198,5 @@ class ProjectController extends Controller
         }
 
         return array_values(array_unique($ids));
-    }
-
-    /**
-     * @param  array<int, string>  $urls
-     */
-    private function syncImages(Project $project, array $urls): void
-    {
-        DB::transaction(function () use ($project, $urls) {
-            $project->images()->delete();
-            foreach ($urls as $url) {
-                $project->images()->create(['image_url' => $url]);
-            }
-        });
     }
 }

@@ -2,10 +2,8 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -16,16 +14,6 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // The single portfolio admin. Change the password after first login.
-        User::updateOrCreate(
-            ['email' => 'dugoyd@gmail.com'],
-            [
-                'name' => 'Gerald Pajulas',
-                'password' => Hash::make('password'),
-                'email_verified_at' => now(),
-            ],
-        );
-
         $this->call(PortfolioSeeder::class);
     }
 }

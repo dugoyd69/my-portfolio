@@ -14,9 +14,13 @@ use Inertia\Response;
 
 class ProjectController extends Controller
 {
-    private const DISK = 'portfolio';
+    /**
+     * Public disk works locally (storage:link) and on Laravel Cloud when a
+     * public R2 Object Storage bucket is attached with disk name `public`.
+     */
+    private const DISK = 'public';
 
-    private const URL_PREFIX = '/storage/portfolio/';
+    private const DIRECTORY = 'portfolio';
 
     public function index(): Response
     {
@@ -142,9 +146,9 @@ class ProjectController extends Controller
 
     private function storeImage(UploadedFile $file): string
     {
-        $path = $file->store('', self::DISK);
+        $path = $file->store(self::DIRECTORY, self::DISK);
 
-        return self::URL_PREFIX.$path;
+        return $this->publicUrl($path);
     }
 
     /**
@@ -166,15 +170,54 @@ class ProjectController extends Controller
     }
 
     /**
-     * Delete a stored image file, but only one we manage (ignore remote URLs).
+     * Build a browser URL for a path on the public disk.
+     * Locally this is usually `/storage/portfolio/...`; on Cloud R2 it is the bucket public URL.
+     */
+    private function publicUrl(string $path): string
+    {
+        $url = Storage::disk(self::DISK)->url($path);
+        $appUrl = rtrim((string) config('app.url'), '/');
+
+        if ($appUrl !== '' && str_starts_with($url, $appUrl.'/')) {
+            return substr($url, strlen($appUrl));
+        }
+
+        return $url;
+    }
+
+    /**
+     * Delete a stored upload. Ignores seed/public paths like `/img/portfolio/...`.
      */
     private function deleteImage(?string $url): void
     {
-        if ($url === null || ! str_starts_with($url, self::URL_PREFIX)) {
+        $path = $this->pathFromManagedUrl($url);
+
+        if ($path === null) {
             return;
         }
 
-        Storage::disk(self::DISK)->delete(substr($url, strlen(self::URL_PREFIX)));
+        Storage::disk(self::DISK)->delete($path);
+    }
+
+    private function pathFromManagedUrl(?string $url): ?string
+    {
+        if ($url === null || $url === '') {
+            return null;
+        }
+
+        if (preg_match('#(?:^|/)storage/('.self::DIRECTORY.'/.+)$#', $url, $matches) === 1) {
+            return $matches[1];
+        }
+
+        $base = rtrim(Storage::disk(self::DISK)->url(''), '/');
+
+        if ($base !== '' && str_starts_with($url, $base.'/')) {
+            $path = ltrim(substr($url, strlen($base)), '/');
+
+            return str_starts_with($path, self::DIRECTORY.'/') ? $path : null;
+        }
+
+        return null;
     }
 
     /**

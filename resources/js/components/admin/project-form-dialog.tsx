@@ -107,6 +107,7 @@ return;
         }
 
         const options = {
+            forceFormData: true,
             preserveScroll: true,
             onSuccess: () => onOpenChange(false),
         };

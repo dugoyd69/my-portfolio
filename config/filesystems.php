@@ -38,24 +38,14 @@ return [
             'report' => false,
         ],
 
+        // Local: storage/app/public + `php artisan storage:link`.
+        // Laravel Cloud: attach a *public* Object Storage bucket (Cloudflare R2)
+        // with disk name `public` — Cloud replaces this disk config automatically.
+        // Do not set Flysystem visibility on R2; bucket visibility is bucket-level.
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
             'url' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/storage',
-            'visibility' => 'public',
-            'throw' => false,
-            'report' => false,
-        ],
-
-        // Uploaded portfolio project images. Stored under storage/app/public so
-        // they persist across deploys (storage is typically a shared/linked
-        // directory on servers) and are served via the public/storage symlink
-        // created by `php artisan storage:link`. The committed seed images live
-        // separately in public/img/portfolio.
-        'portfolio' => [
-            'driver' => 'local',
-            'root' => storage_path('app/public/portfolio'),
-            'url' => '/storage/portfolio',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

@@ -87,7 +87,7 @@ test('an admin can view every management page', function () {
 });
 
 test('an admin can create a project by uploading a main image and gallery images', function () {
-    Storage::fake('portfolio');
+    Storage::fake('public');
     actingAs(User::factory()->create());
 
     $this->post(route('admin.projects.store'), [
@@ -104,11 +104,11 @@ test('an admin can create a project by uploading a main image and gallery images
 
     $project = Project::firstWhere('title', 'New Project');
     expect($project)->not->toBeNull();
-    expect($project->image_url)->toStartWith('/storage/portfolio/');
+    expect($project->image_url)->toContain('/storage/portfolio/');
     expect($project->technologies)->toHaveCount(2);
     expect($project->images)->toHaveCount(2);
     expect(Technology::count())->toBe(2); // created on the fly
-    expect(Storage::disk('portfolio')->allFiles())->toHaveCount(3); // main + 2 gallery
+    expect(Storage::disk('public')->allFiles())->toHaveCount(3); // main + 2 gallery
 });
 
 test('creating a project requires a main image', function () {
@@ -124,7 +124,7 @@ test('creating a project requires a main image', function () {
 });
 
 test('creating a project reuses existing technologies case-insensitively', function () {
-    Storage::fake('portfolio');
+    Storage::fake('public');
     actingAs(User::factory()->create());
     Technology::create(['name' => 'Laravel']);
 
@@ -140,7 +140,7 @@ test('creating a project reuses existing technologies case-insensitively', funct
 });
 
 test('updating a project can replace the main image and prune the gallery', function () {
-    Storage::fake('portfolio');
+    Storage::fake('public');
     actingAs(User::factory()->create());
 
     $project = makeProject(['image_url' => '/img/portfolio/old.png']);
@@ -158,7 +158,7 @@ test('updating a project can replace the main image and prune the gallery', func
 
     $project->refresh();
     expect($project->title)->toBe('Updated');
-    expect($project->image_url)->toStartWith('/storage/portfolio/');
+    expect($project->image_url)->toContain('/storage/portfolio/');
     expect($project->image_url)->not->toBe('/img/portfolio/old.png');
     expect($project->images)->toHaveCount(2); // keep + extra, drop removed
 

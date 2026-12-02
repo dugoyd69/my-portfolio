@@ -32,5 +32,11 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="AWS_ACCESS_KEY_ID" value=""/>
+        <env name="AWS_SECRET_ACCESS_KEY" value=""/>
+        <env name="AWS_BUCKET" value=""/>
+        <env name="AWS_URL" value=""/>
+        <env name="AWS_ENDPOINT" value=""/>
+        <env name="AWS_ENDPOINT_URL" value=""/>
     </php>
 </phpunit>
